@@ -4,7 +4,7 @@
 
 gapper is a tiny macOS background utility that removes the dead zones between
 adjacent monitors of different sizes, resolutions, scaling or orientation.
-It's one Swift file of under 100 lines with no dependencies. It uses about 9 MB
+It's one Swift file of under 100 lines with no dependencies. It uses about 10 MB
 of memory and close to 0% CPU.
 
 ![Without gapper the cursor stops at the overhanging part of a shared edge; with gapper it is moved onto the neighbouring display.](docs/how-it-works.svg)
@@ -66,7 +66,7 @@ with it:
   any event.
 - **Nothing recorded or sent.** gapper keeps no history of where the cursor has
   been, has no networking code, and only ever logs your display bounds.
-- **No dependencies.** It uses only Apple's CoreGraphics and Foundation, and
+- **No dependencies.** It uses only Apple's own frameworks (CoreGraphics, AppKit, Foundation), and
   you build it from source yourself.
 
 ## Requirements

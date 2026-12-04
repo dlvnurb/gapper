@@ -3,6 +3,7 @@
 // When a mouse move would leave the current display at a point no display
 // covers, but another display touches that edge, the cursor is warped to the
 // nearest point on that display. Everywhere else macOS behaves as usual.
+import AppKit
 import CoreGraphics
 import Foundation
 
@@ -15,7 +16,9 @@ func loadDisplays() {
     CGGetActiveDisplayList(0, nil, &count)
     var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
     CGGetActiveDisplayList(count, &ids, &count)
-    displays = ids.prefix(Int(count)).map { CGDisplayBounds($0) }
+    let bounds = ids.prefix(Int(count)).map { CGDisplayBounds($0) }
+    guard bounds != displays else { return } // macOS notifies once per display
+    displays = bounds
     print("displays:", displays.map { "\($0)" }.joined(separator: " "))
     fflush(stdout)
 }
@@ -88,4 +91,6 @@ guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEvent
 }
 tap = t
 CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
-CFRunLoopRun()
+// A running NSApplication is what connects us to display-change notifications;
+// a bare CFRunLoopRun() never receives them.
+NSApplication.shared.run()
