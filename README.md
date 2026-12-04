@@ -8,7 +8,7 @@
 
 gapper is a tiny macOS background utility that removes the dead zones between
 adjacent monitors of different sizes, resolutions, scaling or orientation.
-It's one Swift file of under 100 lines with no dependencies. It uses about 10 MB
+It's one Swift file of just over 100 lines with no dependencies. It uses about 10 MB
 of memory and close to 0% CPU.
 
 ![Without gapper the cursor stops at the overhanging part of a shared edge; with gapper it is moved onto the neighbouring display.](docs/how-it-works.svg)
@@ -30,6 +30,10 @@ gapper fixes that, and nothing else:
 - **No dead zones.** If you push into a gap and another display touches
   that edge, the cursor jumps to the nearest point on that display and keeps
   moving.
+- **Diagonals go straight.** Push diagonally into the top or bottom of a
+  shorter display towards a taller neighbour, and the cursor continues along
+  its path into that neighbour instead of sliding along the edge first. A
+  straight or steep push into the menu bar stays put.
 - **Uses your existing arrangement.** It reads the layout from macOS and
   follows changes live, whether you rearrange in System Settings or
   in [BetterDisplay](https://github.com/waydabber/BetterDisplay). It never
@@ -50,9 +54,13 @@ gapper fixes that, and nothing else:
 3. If the result lands on no display, gapper looks for a display that shares
    the edge being crossed. If there is one, it calls
    `CGWarpMouseCursorPosition` to move the cursor to the nearest point on that
-   display. At the outer edge of your desktop there is none, and nothing
-   happens.
-4. Display bounds are cached and refreshed by
+   display.
+4. If no display shares that edge, gapper follows the direction of travel and
+   checks whether it meets a display on one of the current display's other
+   edges, for example a diagonal into the top of a shorter display heading for
+   a taller one beside it. If it does, the cursor is warped to that point.
+   At the outer edge of your desktop neither applies, and nothing happens.
+5. Display bounds are cached and refreshed by
    `CGDisplayRegisterReconfigurationCallback`, so plugging in, rotating or
    rearranging displays is picked up immediately.
 

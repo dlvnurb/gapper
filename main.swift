@@ -47,9 +47,28 @@ func bridge(from loc: CGPoint, dx: Double, dy: Double) -> CGPoint? {
             ((p.y >= d.maxY && e.minY == d.maxY) || (p.y < d.minY && e.maxY == d.minY))
         return sideBySide || stacked
     }
-    guard let e = neighbours.min(by: { distance(p, $0) < distance(p, $1) }) else { return nil }
-    return CGPoint(x: min(max(p.x, e.minX), e.maxX - 1),
-                   y: min(max(p.y, e.minY), e.maxY - 1))
+    if let e = neighbours.min(by: { distance(p, $0) < distance(p, $1) }) {
+        return CGPoint(x: min(max(p.x, e.minX), e.maxX - 1),
+                       y: min(max(p.y, e.minY), e.maxY - 1))
+    }
+
+    // Nothing beyond the edge being pushed (e.g. a diagonal into the top of a
+    // shorter display): follow the direction of travel to where it meets a
+    // neighbour on one of d's other edges, instead of sliding along this one.
+    var hits: [CGPoint] = []
+    for e in displays where e != d {
+        if (dx < 0 && e.maxX == d.minX) || (dx > 0 && e.minX == d.maxX) {
+            let x = dx < 0 ? d.minX - 1 : d.maxX
+            let y = loc.y + (x - loc.x) * dy / dx
+            if y >= e.minY && y < e.maxY { hits.append(CGPoint(x: x, y: y)) }
+        }
+        if (dy < 0 && e.maxY == d.minY) || (dy > 0 && e.minY == d.maxY) {
+            let y = dy < 0 ? d.minY - 1 : d.maxY
+            let x = loc.x + (y - loc.y) * dx / dy
+            if x >= e.minX && x < e.maxX { hits.append(CGPoint(x: x, y: y)) }
+        }
+    }
+    return hits.min(by: { hypot($0.x - loc.x, $0.y - loc.y) < hypot($1.x - loc.x, $1.y - loc.y) })
 }
 
 // The tap's run loop source is on the main run loop, so this runs on the main thread.
