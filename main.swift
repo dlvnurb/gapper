@@ -55,14 +55,16 @@ func bridge(from loc: CGPoint, dx: Double, dy: Double) -> CGPoint? {
     // Nothing beyond the edge being pushed (e.g. a diagonal into the top of a
     // shorter display): follow the direction of travel to where it meets a
     // neighbour on one of d's other edges, instead of sliding along this one.
+    // Only when pushing into the edge at least as much as along it; a move that
+    // mostly runs along the edge would otherwise be thrown across the display.
     var hits: [CGPoint] = []
     for e in displays where e != d {
-        if (dx < 0 && e.maxX == d.minX) || (dx > 0 && e.minX == d.maxX) {
+        if abs(dy) >= abs(dx), (dx < 0 && e.maxX == d.minX) || (dx > 0 && e.minX == d.maxX) {
             let x = dx < 0 ? d.minX - 1 : d.maxX
             let y = loc.y + (x - loc.x) * dy / dx
             if y >= e.minY && y < e.maxY { hits.append(CGPoint(x: x, y: y)) }
         }
-        if (dy < 0 && e.maxY == d.minY) || (dy > 0 && e.minY == d.maxY) {
+        if abs(dx) >= abs(dy), (dy < 0 && e.maxY == d.minY) || (dy > 0 && e.minY == d.maxY) {
             let y = dy < 0 ? d.minY - 1 : d.maxY
             let x = loc.x + (y - loc.y) * dx / dy
             if x >= e.minX && x < e.maxX { hits.append(CGPoint(x: x, y: y)) }
