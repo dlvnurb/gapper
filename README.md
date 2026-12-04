@@ -55,6 +55,20 @@ gapper fixes that, and nothing else:
 The post-warp input freeze macOS applies by default (about 250 ms) is disabled,
 so crossing a gap feels the same as crossing a normal edge.
 
+## Security and privacy
+
+Input Monitoring is a sensitive permission, so here is exactly what gapper does
+with it:
+
+- **Mouse movement only.** The event tap is registered for mouse-move and
+  drag events. It never receives keystrokes, clicks or scrolling.
+- **Read-only.** The tap is listen-only. gapper can't change, block or delay
+  any event.
+- **Nothing recorded or sent.** gapper keeps no history of where the cursor has
+  been, has no networking code, and only ever logs your display bounds.
+- **No dependencies.** It uses only Apple's CoreGraphics and Foundation, and
+  you build it from source yourself.
+
 ## Requirements
 
 - macOS (built and tested on macOS 27, Apple silicon)

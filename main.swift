@@ -9,6 +9,7 @@ import Foundation
 var displays: [CGRect] = []
 var tap: CFMachPort?
 
+@MainActor
 func loadDisplays() {
     var count: UInt32 = 0
     CGGetActiveDisplayList(0, nil, &count)
@@ -27,6 +28,7 @@ func distance(_ p: CGPoint, _ r: CGRect) -> Double {
 }
 
 // Where the cursor should go, or nil to leave the move to macOS.
+@MainActor
 func bridge(from loc: CGPoint, dx: Double, dy: Double) -> CGPoint? {
     // Push at least one point in the direction of travel, so a cursor resting
     // on the last pixel row/column still registers as crossing the edge.
@@ -47,17 +49,18 @@ func bridge(from loc: CGPoint, dx: Double, dy: Double) -> CGPoint? {
                    y: min(max(p.y, e.minY), e.maxY - 1))
 }
 
+// The tap's run loop source is on the main run loop, so this runs on the main thread.
 let callback: CGEventTapCallBack = { _, type, event, _ in
-    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-        if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-        return Unmanaged.passUnretained(event)
-    }
-    let dx = event.getDoubleValueField(.mouseEventDeltaX)
-    let dy = event.getDoubleValueField(.mouseEventDeltaY)
-    if let target = bridge(from: event.location, dx: dx, dy: dy) {
-        CGAssociateMouseAndMouseCursorPosition(0)
-        CGWarpMouseCursorPosition(target)
-        CGAssociateMouseAndMouseCursorPosition(1)
+    MainActor.assumeIsolated {
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+        } else if let target = bridge(from: event.location,
+                                      dx: event.getDoubleValueField(.mouseEventDeltaX),
+                                      dy: event.getDoubleValueField(.mouseEventDeltaY)) {
+            CGAssociateMouseAndMouseCursorPosition(0)
+            CGWarpMouseCursorPosition(target)
+            CGAssociateMouseAndMouseCursorPosition(1)
+        }
     }
     return Unmanaged.passUnretained(event)
 }
@@ -72,7 +75,7 @@ source?.localEventsSuppressionInterval = 0
 
 loadDisplays()
 CGDisplayRegisterReconfigurationCallback({ _, flags, _ in
-    if !flags.contains(.beginConfigurationFlag) { loadDisplays() }
+    if !flags.contains(.beginConfigurationFlag) { Task { @MainActor in loadDisplays() } }
 }, nil)
 
 let mask: CGEventMask = [CGEventType.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
