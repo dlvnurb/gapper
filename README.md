@@ -1,6 +1,10 @@
-# gapper
+<p align="center">
+  <img src="docs/logo.png" alt="gapper" width="640">
+</p>
 
-**Move your cursor between mismatched Mac displays without hitting invisible walls.**
+<p align="center">
+  <b>Move your cursor between mismatched Mac displays without hitting invisible walls.</b>
+</p>
 
 gapper is a tiny macOS background utility that removes the dead zones between
 adjacent monitors of different sizes, resolutions, scaling or orientation.
