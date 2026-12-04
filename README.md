@@ -38,15 +38,15 @@ drag windows and files across a gap.
 
 Here's my setup. The orange lines are the edges macOS treats as walls:
 
-![A five-display arrangement with the dead zones on every shared edge highlighted.](docs/real-layout.svg)
+![Five displays side by side, with the dead zones on every shared edge highlighted.](docs/real-layout.svg)
 
 ## How it works
 
 gapper is one Swift file, a bit over 100 lines, with no dependencies. It uses
 about 10 MB of memory and next to no CPU.
 
-It listens to mouse-move and drag events with a listen-only `CGEventTap`. For
-each one it adds the movement to the current position. If that lands on a
+It watches mouse movement and drags through a `CGEventTap` that can only
+listen. For each event it adds the movement to the current position. If that lands on a
 screen, macOS handles it as normal. If it lands on nothing, gapper checks
 whether a screen shares the edge you're pushing against, and if so it moves the
 cursor to the nearest point on that screen with `CGWarpMouseCursorPosition`.
@@ -62,8 +62,8 @@ The display layout is cached and refreshed whenever macOS reports a change.
 ## Privacy
 
 gapper needs the Input Monitoring permission, which sounds scarier than it is
-here. It only asks for mouse-move and drag events, so it never sees keystrokes,
-clicks or scrolling. The tap is listen-only, so it can't change, block or delay
+here. It only asks for mouse movement and drags, so it never sees keystrokes,
+clicks or scrolling. It can only listen, so it can't change, block or delay
 anything. It doesn't keep track of where your cursor has been, has no network
 code, and the only thing it logs is your display layout. It only uses Apple's
 own frameworks, and you build it from source yourself.
@@ -93,7 +93,7 @@ launchctl kickstart -k gui/$(id -u)/com.gapper
 ### No developer certificate?
 
 `make install` signs with your Apple Development certificate, which keeps the
-permission across rebuilds. If you don't have one, use ad-hoc signing:
+permission across rebuilds. If you don't have one, it can sign without a certificate:
 
 ```sh
 make install SIGN=-
