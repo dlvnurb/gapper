@@ -1,0 +1,115 @@
+# gapper
+
+**Move your cursor between mismatched Mac displays without hitting invisible walls.**
+
+gapper is a tiny macOS background utility that removes the dead zones between
+adjacent monitors of different sizes, resolutions, scaling or orientation.
+It's one Swift file of under 100 lines with no dependencies. It uses about 9 MB
+of memory and close to 0% CPU.
+
+![Without gapper the cursor stops at the overhanging part of a shared edge; with gapper it is moved onto the neighbouring display.](docs/how-it-works.svg)
+
+## Why
+
+macOS only lets the cursor cross between two displays where their edges
+physically overlap in the arrangement. Put a tall portrait monitor next to a
+landscape one, or mix a 4K panel with a smaller portable screen, and part of
+every shared edge becomes a wall. You have to aim for the overlap, back up, or
+take the long way round.
+
+The more varied your setup, the worse it gets:
+
+![A five-display arrangement with the dead zones on every shared edge highlighted.](docs/real-layout.svg)
+
+gapper fixes that, and nothing else:
+
+- **No dead zones.** If you push into a gap and another display touches
+  that edge, the cursor jumps to the nearest point on that display and keeps
+  moving.
+- **Uses your existing arrangement.** It reads the layout from macOS and
+  follows changes live, whether you rearrange in System Settings or
+  in [BetterDisplay](https://github.com/waydabber/BetterDisplay). It never
+  changes your display configuration.
+- **Leaves normal movement alone.** Anywhere macOS already lets the cursor
+  through, gapper does nothing. Clicks, scrolling and acceleration are
+  untouched.
+- **Dragging works.** Windows, files and selections can be dragged across the
+  gap too.
+- **Doesn't get in the way of input.** It watches mouse events without changing
+  or holding them back, so it can't add latency to anything.
+
+## How it works
+
+1. A listen-only `CGEventTap` watches mouse-move and drag events.
+2. For each event, gapper adds the movement to the current position. If the
+   result lands on a display, macOS handles it as usual.
+3. If the result lands on no display, gapper looks for a display that shares
+   the edge being crossed. If there is one, it calls
+   `CGWarpMouseCursorPosition` to move the cursor to the nearest point on that
+   display. At the outer edge of your desktop there is none, and nothing
+   happens.
+4. Display bounds are cached and refreshed by
+   `CGDisplayRegisterReconfigurationCallback`, so plugging in, rotating or
+   rearranging displays is picked up immediately.
+
+The post-warp input freeze macOS applies by default (about 250 ms) is disabled,
+so crossing a gap feels the same as crossing a normal edge.
+
+## Requirements
+
+- macOS (built and tested on macOS 27, Apple silicon)
+- Xcode Command Line Tools (`xcode-select --install`)
+
+## Install
+
+```sh
+git clone https://github.com/dlvnurb/gapper.git
+cd gapper
+make install
+```
+
+This builds `gapper.app`, signs it, and installs a LaunchAgent so it starts at
+login and stays running.
+
+Then grant **Input Monitoring**: open *System Settings → Privacy & Security →
+Input Monitoring*, click **+**, add `gapper.app` from the cloned folder, and
+switch it on. Restart it once so the permission takes effect:
+
+```sh
+launchctl kickstart -k gui/$(id -u)/com.gapper
+```
+
+### Code signing
+
+By default the app is signed with your `Apple Development` certificate, so the
+Input Monitoring permission survives rebuilds. If you don't have one, sign
+ad-hoc instead:
+
+```sh
+make install SIGN=-
+```
+
+With ad-hoc signing, macOS may drop the permission after each rebuild. If that
+happens, remove `gapper` from the Input Monitoring list and add it again.
+
+## Uninstall
+
+```sh
+make uninstall
+```
+
+## Troubleshooting
+
+gapper logs to `~/Library/Logs/gapper.log`. On start it prints the display
+bounds it found:
+
+```
+displays: (0.0, 0.0, 1920.0, 1080.0) (-1080.0, -881.0, 1080.0, 1920.0) ...
+```
+
+If the log says `needs Input Monitoring permission`, the grant hasn't taken
+effect. Check the toggle, then run the `kickstart` command above.
+
+## License
+
+[MIT](LICENSE)

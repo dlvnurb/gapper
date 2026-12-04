@@ -1,0 +1,88 @@
+// gapper: let the cursor cross the dead zones between adjacent displays.
+//
+// When a mouse move would leave the current display at a point no display
+// covers, but another display touches that edge, the cursor is warped to the
+// nearest point on that display. Everywhere else macOS behaves as usual.
+import CoreGraphics
+import Foundation
+
+var displays: [CGRect] = []
+var tap: CFMachPort?
+
+func loadDisplays() {
+    var count: UInt32 = 0
+    CGGetActiveDisplayList(0, nil, &count)
+    var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+    CGGetActiveDisplayList(count, &ids, &count)
+    displays = ids.prefix(Int(count)).map { CGDisplayBounds($0) }
+    print("displays:", displays.map { "\($0)" }.joined(separator: " "))
+    fflush(stdout)
+}
+
+// Distance from p to the nearest point of r.
+func distance(_ p: CGPoint, _ r: CGRect) -> Double {
+    let dx = max(r.minX - p.x, 0, p.x - r.maxX)
+    let dy = max(r.minY - p.y, 0, p.y - r.maxY)
+    return (dx * dx + dy * dy).squareRoot()
+}
+
+// Where the cursor should go, or nil to leave the move to macOS.
+func bridge(from loc: CGPoint, dx: Double, dy: Double) -> CGPoint? {
+    // Push at least one point in the direction of travel, so a cursor resting
+    // on the last pixel row/column still registers as crossing the edge.
+    let p = CGPoint(x: loc.x + dx + (dx > 0 ? 1 : dx < 0 ? -1 : 0),
+                    y: loc.y + dy + (dy > 0 ? 1 : dy < 0 ? -1 : 0))
+    guard !displays.contains(where: { $0.contains(p) }),
+          let d = displays.first(where: { $0.contains(loc) }) else { return nil }
+
+    let neighbours = displays.filter { e in
+        let sideBySide = e.minY < d.maxY && e.maxY > d.minY &&
+            ((p.x >= d.maxX && e.minX == d.maxX) || (p.x < d.minX && e.maxX == d.minX))
+        let stacked = e.minX < d.maxX && e.maxX > d.minX &&
+            ((p.y >= d.maxY && e.minY == d.maxY) || (p.y < d.minY && e.maxY == d.minY))
+        return sideBySide || stacked
+    }
+    guard let e = neighbours.min(by: { distance(p, $0) < distance(p, $1) }) else { return nil }
+    return CGPoint(x: min(max(p.x, e.minX), e.maxX - 1),
+                   y: min(max(p.y, e.minY), e.maxY - 1))
+}
+
+let callback: CGEventTapCallBack = { _, type, event, _ in
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+        if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+        return Unmanaged.passUnretained(event)
+    }
+    let dx = event.getDoubleValueField(.mouseEventDeltaX)
+    let dy = event.getDoubleValueField(.mouseEventDeltaY)
+    if let target = bridge(from: event.location, dx: dx, dy: dy) {
+        CGAssociateMouseAndMouseCursorPosition(0)
+        CGWarpMouseCursorPosition(target)
+        CGAssociateMouseAndMouseCursorPosition(1)
+    }
+    return Unmanaged.passUnretained(event)
+}
+
+if !CGPreflightListenEventAccess() {
+    print("gapper: needs Input Monitoring permission (System Settings > Privacy & Security)")
+    CGRequestListenEventAccess()
+}
+// Without this, macOS ignores the mouse for 250 ms after every warp.
+let source = CGEventSource(stateID: .combinedSessionState)
+source?.localEventsSuppressionInterval = 0
+
+loadDisplays()
+CGDisplayRegisterReconfigurationCallback({ _, flags, _ in
+    if !flags.contains(.beginConfigurationFlag) { loadDisplays() }
+}, nil)
+
+let mask: CGEventMask = [CGEventType.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+    .reduce(0) { $0 | (1 << $1.rawValue) }
+guard let t = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
+                                options: .listenOnly, eventsOfInterest: mask,
+                                callback: callback, userInfo: nil) else {
+    print("gapper: could not create event tap")
+    exit(1)
+}
+tap = t
+CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, t, 0), .commonModes)
+CFRunLoopRun()
